@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS users (
+    email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    password_salt BINARY(16) NOT NULL,
+    password_hash BINARY(32) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE = InnoDB;

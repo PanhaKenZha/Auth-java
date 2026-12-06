@@ -1,0 +1,95 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #162c27;
+  background: #edf2eb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.portal {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  width: min(100%, 860px);
+  min-height: 485px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 22px 70px #233c2422;
+  overflow: hidden;
+}
+
+.intro {
+  padding: clamp(28px, 5vw, 56px);
+  background: radial-gradient(ellipse at bottom right, #37644c, #132d26 75%);
+  color: #f4f7e8;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #d8edaa;
+  color: #162c27;
+  border-radius: 12px;
+  font-weight: 800;
+}
+
+h1 {
+  margin: 64px 0 20px;
+  font-family: Georgia, serif;
+  font-size: clamp(48px, 7vw, 76px);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: -0.055em;
+}
+
+.intro p { color: #d5e5d6; }
+.panel { padding: clamp(28px, 6vw, 64px); align-self: center; }
+h2 { margin: 0 0 28px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -0.04em; }
+label { display: block; margin: 0 0 8px; font-weight: 650; }
+
+input, button {
+  font: inherit;
+  border-radius: 9px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 18px;
+  border: 1px solid #acbbb2;
+  color: inherit;
+}
+
+button {
+  width: 100%;
+  border: 0;
+  padding: 13px 16px;
+  color: #fff;
+  background: #24563f;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover { background: #193f30; }
+button:disabled { opacity: 0.65; cursor: wait; }
+:focus-visible { outline: 3px solid #508451; outline-offset: 3px; }
+.link { width: auto; color: #24563f; background: transparent; padding: 0; text-decoration: underline; }
+.link:hover { background: transparent; color: #193f30; }
+#status { color: #853223; }
+#status:empty { display: none; }
+#account-email { overflow-wrap: anywhere; }
+
+@media (max-width: 620px) {
+  .portal { grid-template-columns: 1fr; }
+  h1 { margin-top: 28px; }
+  h1 br { display: none; }
+}
