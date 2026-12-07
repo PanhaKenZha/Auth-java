@@ -15,6 +15,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Turns exceptions into the {"message": "..."} JSON that the frontend shows to the user.
@@ -49,6 +50,12 @@ public class ApiExceptionHandler {
     public Message databaseUnavailable(DataAccessException e) {
         log.error("Account storage failed", e);
         return new Message("Account storage is unavailable. Please try again.");
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Message> requestRejected(ResponseStatusException e) {
+        String reason = e.getReason() == null ? messageFor(e.getStatusCode()) : e.getReason();
+        return ResponseEntity.status(e.getStatusCode()).body(new Message(reason));
     }
 
     @ExceptionHandler(Exception.class)

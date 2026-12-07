@@ -1,6 +1,8 @@
 # Java Account Portal
 
-A small sign-up and sign-in app built with **Spring Boot 4**, **MySQL** and **Flyway**. The frontend is plain HTML, CSS and JavaScript.
+A reusable starter for account registration, session-based login, role-based permissions and audit logging, built with **Spring Boot 4**, **MySQL** and **Flyway**. The frontend is plain HTML, CSS and JavaScript.
+
+Java code under `src/main/java` runs on the server and handles the API and database access. Spring Boot serves the browser files from `src/main/resources/static`, so the page and API share the same address and can use the same session cookie.
 
 ## Project layout
 
@@ -11,21 +13,21 @@ mvnw, mvnw.cmd, .mvn/                    Maven Wrapper: builds without installin
 
 src/main/java/com/example/auth/
   AuthApplication.java                   Starts the app
-  controller/AuthController.java         API routes: /api/register, /api/login, /api/me, /api/logout
-  controller/CredentialsForm.java        The email and password form, with validation rules
-  controller/ApiExceptionHandler.java    Turns errors into {"message": "..."} JSON
-  exception/                             Errors such as EmailTakenException and InvalidCredentialsException
-  service/UserService.java               Register and login logic
-  service/PasswordHasher.java            Salted PBKDF2 password hashing
-  repository/UserRepository.java         Database access (Spring Data JPA)
-  model/User.java                        The users table as a Java class
+  controller/                            HTTP routes, request validation and error responses
+  service/                               Account registration, login and password hashing
+  authorization/                         Roles, permissions and permission checks
+  audit/                                 Audit events, permission checks, and the SQL repository
+  repository/                            Account database access (Spring Data JPA)
+  model/                                 Account entity
+  exception/                             Account and session errors
   config/                                CSRF header check and security headers
 
 src/main/resources/
   application.properties                 All configuration: database, server, sessions
-  db/migration/V1__create_users.sql      Database migrations, run automatically
-  static/                                index.html, styles.css, app.js
-
+  db/migration/                          Versioned MySQL migrations, run automatically
+  static/                                HTML and CSS, session UI in app.js,
+                                         role and audit UI in dashboard.js, HTTP calls in api.js
+9* 
 src/test/java/                           Tests
 ```
 
@@ -88,7 +90,7 @@ Flyway runs at every start and applies any migration files in `src/main/resource
 To change the database, add a new file and never edit one that has already run:
 
 ```text
-V2__add_display_name.sql
+V3__add_display_name.sql
 ```
 
 ```sql
@@ -100,8 +102,28 @@ Restart the app and Flyway applies it.
 To see the stored accounts in MySQL:
 
 ```sql
-SELECT email, created_at FROM auth_portal.users;
+SELECT email, role, created_at FROM auth_portal.users;
 ```
+
+## Roles and audit
+
+| Role | Access |
+| --- | --- |
+| `USER` | Sign in and view their own account |
+| `AUDITOR` | User access plus read the audit log |
+| `ADMIN` | Auditor access plus assign `USER` or `AUDITOR` to other accounts |
+
+Registration and the migration give accounts the `USER` role. To create your first administrator, register the intended account and have a database administrator run this in Workbench with that account's email:
+
+```sql
+UPDATE auth_portal.users SET role = 'ADMIN' WHERE email = 'owner@example.com';
+```
+
+Reload the account page to see the administration controls. Administrator grants and removals are database operations and should be tracked through your database administration process. The app checks the stored role on each protected request, so changes apply to existing sessions.
+
+The audit log records successful registrations, successful and failed sign-in attempts with valid form input, logout, and role changes made through the API. Entries include the time, action, actor or attempted email, and role changes when applicable. The application exposes read access to the log through the audit permission. Treat audit data as sensitive because it contains email addresses.
+
+When adding a feature, define its permission in `Permission.java`, grant it to the appropriate roles in `Role.java`, and call `AuthorizationService.require` in the service that performs the operation. The browser uses permissions to show controls, and the server enforces access. For business changes that require auditing, write an audit event in the same transaction as the change.
 
 ## API
 
@@ -111,8 +133,11 @@ SELECT email, created_at FROM auth_portal.users;
 | POST | `/api/login` | Verifies credentials and starts a session |
 | GET | `/api/me` | Returns the email for the active session |
 | POST | `/api/logout` | Ends the active session |
+| GET | `/api/access` | Returns the current account's role and permissions |
+| GET | `/api/audit` | Returns up to 50 events, newest first. Pass the last event's ID as `?before=ID` for older entries. Requires `READ_AUDIT`. |
+| POST | `/api/admin/roles` | Takes URL-encoded `email` and `role` fields and returns HTTP 204 on success. Requires `MANAGE_ROLES`. |
 
-All POST requests need the header `X-Auth-Request: 1`, which blocks cross-site request forgery. Register and login send `email` and `password` as `application/x-www-form-urlencoded` form fields. Every response is JSON.
+All POST requests need the header `X-Auth-Request: 1`, which blocks cross-site request forgery. Register and login send `email` and `password` as `application/x-www-form-urlencoded` form fields. API response bodies use JSON.
 
 Sessions are kept on the server and identified by an HttpOnly cookie named `auth_session`. A session ends after one hour without activity, at logout, or when the server restarts.
 

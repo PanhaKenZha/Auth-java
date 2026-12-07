@@ -1,5 +1,7 @@
 package com.example.auth.controller;
 
+import com.example.auth.audit.AuditEvent.Action;
+import com.example.auth.audit.AuditService;
 import com.example.auth.exception.EmailTakenException;
 import com.example.auth.exception.InvalidCredentialsException;
 import com.example.auth.service.UserService;
@@ -31,6 +33,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private AuditService audit;
 
     private static MockHttpServletRequestBuilder form(String path, String email, String password) {
         return post(path)
@@ -113,5 +118,6 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.message").value("Signed out."));
 
         org.junit.jupiter.api.Assertions.assertTrue(session.isInvalid());
+        verify(audit).record(Action.LOGGED_OUT, "ann@example.com", "ann@example.com");
     }
 }

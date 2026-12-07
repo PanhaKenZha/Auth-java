@@ -1,5 +1,7 @@
 package com.example.auth.controller;
 
+import com.example.auth.audit.AuditEvent.Action;
+import com.example.auth.audit.AuditService;
 import com.example.auth.controller.ApiResponses.Account;
 import com.example.auth.controller.ApiResponses.Message;
 import com.example.auth.exception.NotSignedInException;
@@ -28,9 +30,11 @@ public class AuthController {
     static final String SESSION_EMAIL = "email";
 
     private final UserService userService;
+    private final AuditService audit;
 
-    public AuthController(UserService userService) {
+    public AuthController(UserService userService, AuditService audit) {
         this.userService = userService;
+        this.audit = audit;
     }
 
     @PostMapping(path = "/register", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -58,7 +62,11 @@ public class AuthController {
     public Message logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
+            String email = (String) session.getAttribute(SESSION_EMAIL);
             session.invalidate();
+            if (email != null) {
+                audit.record(Action.LOGGED_OUT, email, email);
+            }
         }
         return new Message("Signed out.");
     }

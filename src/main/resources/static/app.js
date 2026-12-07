@@ -1,93 +1,137 @@
-const get = (id) => document.getElementById(id);
-const form = get("auth-form");
-const submit = get("submit");
-const logout = get("logout");
-const switchMode = get("switch-mode");
-let registering = false;
+import { errorMessage, request, showNotice } from "./api.js";
+import { createDashboard } from "./dashboard.js";
 
-async function api(path, { method = "GET", body } = {}) {
-  const options = { method, body };
-  if (method === "POST") options.headers = { "X-Auth-Request": "1" };
-  const response = await fetch(path, options);
-  const data = await response.json();
-  return { response, data };
+const authView = document.getElementById("auth-view");
+const accountView = document.getElementById("account-view");
+const form = document.getElementById("auth-form");
+const email = document.getElementById("email");
+const password = document.getElementById("password");
+const passwordToggle = document.getElementById("toggle-password");
+const submit = document.getElementById("auth-submit");
+const switchMode = document.getElementById("switch-mode");
+const logout = document.getElementById("logout");
+const authStatus = document.getElementById("auth-status");
+const accountStatus = document.getElementById("account-status");
+
+const modes = {
+  login: {
+    title: "Sign in",
+    intro: "Enter your email and password to continue.",
+    prompt: "New to the portal?",
+    switchLabel: "Create an account",
+    autocomplete: "current-password"
+  },
+  register: {
+    title: "Create an account",
+    intro: "Use your email address to get started.",
+    prompt: "Already have an account?",
+    switchLabel: "Sign in",
+    autocomplete: "new-password"
+  }
+};
+
+let mode = "login";
+const dashboard = createDashboard(() => showAuth("Your session has ended. Sign in again."));
+
+function setMode(nextMode) {
+  mode = nextMode;
+  const copy = modes[mode];
+  document.getElementById("auth-title").textContent = copy.title;
+  document.getElementById("auth-intro").textContent = copy.intro;
+  document.getElementById("switch-prompt").textContent = copy.prompt;
+  document.getElementById("password-hint").hidden = mode !== "register";
+  switchMode.textContent = copy.switchLabel;
+  submit.textContent = copy.title;
+  password.autocomplete = copy.autocomplete;
+  form.action = "/api/" + mode;
+  setPasswordVisible(false);
 }
 
-function render(email = "") {
-  const signedIn = Boolean(email);
-  form.hidden = signedIn;
-  get("switch-row").hidden = signedIn;
-  get("account").hidden = !signedIn;
-  get("account-email").textContent = email;
-  get("page-title").textContent = signedIn ? "Your account" : registering ? "Create an account" : "Sign in";
-  submit.textContent = registering ? "Create account" : "Sign in";
-  get("password").autocomplete = registering ? "new-password" : "current-password";
-  get("switch-prompt").textContent = registering ? "Already registered?" : "New here?";
-  switchMode.textContent = registering ? "Sign in" : "Create an account";
+function setPasswordVisible(visible) {
+  password.type = visible ? "text" : "password";
+  passwordToggle.textContent = visible ? "Hide" : "Show";
+  passwordToggle.setAttribute("aria-label", visible ? "Hide password" : "Show password");
 }
+
+function setFormBusy(busy) {
+  for (const control of [email, password, passwordToggle, submit, switchMode]) {
+    control.disabled = busy;
+  }
+  form.setAttribute("aria-busy", String(busy));
+}
+
+function showAuth(message) {
+  dashboard.close();
+  accountView.hidden = true;
+  authView.hidden = false;
+  form.reset();
+  setMode("login");
+  showNotice(authStatus, message);
+  email.focus();
+}
+
+function showAccount(account, moveFocus = false) {
+  authView.hidden = true;
+  accountView.hidden = false;
+  form.reset();
+  setPasswordVisible(false);
+  showNotice(authStatus);
+  showNotice(accountStatus);
+  document.getElementById("account-email").textContent = account.email;
+  dashboard.open();
+  if (moveFocus) document.getElementById("account-title").focus();
+}
+
+passwordToggle.addEventListener("click", () => setPasswordVisible(password.type === "password"));
 
 switchMode.addEventListener("click", () => {
-  registering = !registering;
-  get("password").value = "";
-  get("status").textContent = "";
-  render();
-  get("email").focus();
+  setMode(mode === "login" ? "register" : "login");
+  password.value = "";
+  showNotice(authStatus);
+  email.focus();
 });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  get("status").textContent = "";
-  submit.disabled = switchMode.disabled = true;
+  const body = new URLSearchParams(new FormData(form));
+  setFormBusy(true);
+  showNotice(authStatus);
+  submit.textContent = mode === "login" ? "Signing in…" : "Creating account…";
   try {
-    const path = registering ? "/api/register" : "/api/login";
-    const { response, data } = await api(path, {
-      method: "POST",
-      body: new URLSearchParams(new FormData(form))
-    });
-    if (!response.ok) {
-      get("status").textContent = data.message;
-      return;
-    }
-    form.reset();
-    render(data.email);
-    logout.focus();
-  } catch {
-    get("status").textContent = "Could not reach the server. Try again.";
+    const account = await request(form.action, { method: "POST", body });
+    showAccount(account, true);
+  } catch (error) {
+    showNotice(authStatus, errorMessage(error, "Could not reach the server. Try again."), true);
   } finally {
-    submit.disabled = switchMode.disabled = false;
+    setFormBusy(false);
+    submit.textContent = modes[mode].title;
   }
 });
 
 logout.addEventListener("click", async () => {
   logout.disabled = true;
-  get("status").textContent = "";
+  showNotice(accountStatus);
   try {
-    const { response, data } = await api("/api/logout", { method: "POST" });
-    if (!response.ok) {
-      get("status").textContent = data.message;
-      return;
-    }
-    registering = false;
-    render();
-    get("status").textContent = data.message;
-    get("email").focus();
-  } catch {
-    get("status").textContent = "Could not reach the server. Try again.";
+    const response = await request("/api/logout", { method: "POST" });
+    showAuth(response.message);
+  } catch (error) {
+    showNotice(accountStatus, errorMessage(error, "Could not sign out. Try again."), true);
   } finally {
     logout.disabled = false;
   }
 });
 
 async function restoreSession() {
-  submit.disabled = switchMode.disabled = true;
+  setPasswordVisible(false);
   try {
-    const { response, data } = await api("/api/me");
-    if (response.ok) render(data.email);
-    else if (response.status !== 401) get("status").textContent = data.message;
-  } catch {
-    get("status").textContent = "Could not reach the server. Try again.";
+    const account = await request("/api/me");
+    showAccount(account);
+  } catch (error) {
+    if (error.status !== 401) {
+      showNotice(authStatus, errorMessage(error, "Could not check your session. Try signing in."), true);
+    }
   } finally {
-    submit.disabled = switchMode.disabled = false;
+    setFormBusy(false);
   }
 }
 

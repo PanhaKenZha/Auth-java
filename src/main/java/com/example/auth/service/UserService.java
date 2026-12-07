@@ -1,21 +1,26 @@
 package com.example.auth.service;
 
+import com.example.auth.audit.AuditEvent.Action;
+import com.example.auth.audit.AuditService;
 import com.example.auth.exception.EmailTakenException;
 import com.example.auth.exception.InvalidCredentialsException;
 import com.example.auth.model.User;
 import com.example.auth.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
 
     private final UserRepository users;
     private final PasswordHasher hasher;
+    private final AuditService audit;
 
-    public UserService(UserRepository users, PasswordHasher hasher) {
+    public UserService(UserRepository users, PasswordHasher hasher, AuditService audit) {
         this.users = users;
         this.hasher = hasher;
+        this.audit = audit;
     }
 
     /**
@@ -23,6 +28,7 @@ public class UserService {
      *
      * @throws EmailTakenException if the email is already registered
      */
+    @Transactional
     public void register(String email, String password) {
         if (users.existsById(email)) {
             throw new EmailTakenException();
@@ -34,6 +40,7 @@ public class UserService {
             // Someone registered the same email between the check above and this insert.
             throw new EmailTakenException();
         }
+        audit.record(Action.REGISTERED, email, email);
     }
 
     /**
@@ -50,7 +57,9 @@ public class UserService {
                     return false;
                 });
         if (!correct) {
+            audit.record(Action.LOGIN_FAILED, null, email);
             throw new InvalidCredentialsException();
         }
+        audit.record(Action.LOGIN_SUCCEEDED, email, email);
     }
 }

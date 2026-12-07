@@ -1,7 +1,10 @@
 package com.example.auth.model;
 
+import com.example.auth.authorization.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
@@ -28,6 +31,10 @@ public class User implements Persistable<String> {
 
     @Column(name = "password_hash", nullable = false, length = 32)
     private byte[] passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private Role role = Role.USER;
 
     /** Filled in by MySQL ({@code DEFAULT CURRENT_TIMESTAMP}). */
     @Column(name = "created_at", insertable = false, updatable = false)
@@ -81,5 +88,13 @@ public class User implements Persistable<String> {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
     }
 }

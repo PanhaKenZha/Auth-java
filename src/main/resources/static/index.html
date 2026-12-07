@@ -1,34 +1,89 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151816">
   <title>Account Portal</title>
   <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <main class="portal">
-    <section class="intro" aria-labelledby="portal-title">
-      <span class="mark" aria-hidden="true">A</span>
-      <h1 id="portal-title">Account <br>Portal.</h1>
-      <p>Sign in to view your account.</p>
-    </section>
-    <section class="panel" aria-labelledby="page-title">
-      <h2 id="page-title">Sign in</h2>
-      <form id="auth-form" method="post">
-        <label for="email">Email address</label>
-        <input id="email" name="email" type="email" autocomplete="username" maxlength="254" placeholder="you@example.com" required>
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
-        <button id="submit" type="submit">Sign in</button>
-      </form>
-      <div id="account" hidden>
-        <p id="account-email"></p>
-        <button id="logout" type="button">Sign out</button>
+  <main>
+    <div id="auth-view" class="auth-layout">
+      <section class="auth-panel" aria-labelledby="auth-title">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">A</span> Account Portal</div>
+        <div class="auth-content">
+          <h1 id="auth-title">Sign in</h1>
+          <p id="auth-intro" class="muted">Enter your email and password to continue.</p>
+          <form id="auth-form" method="post" action="/api/login">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="username"
+                   maxlength="254" placeholder="you@example.com" required disabled>
+            <label for="password">Password</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="current-password"
+                     minlength="8" maxlength="128" required disabled>
+              <button id="toggle-password" type="button" class="text-button" aria-controls="password" disabled>Show</button>
+            </div>
+            <p id="password-hint" class="field-hint" hidden>Use 8 to 128 characters.</p>
+            <button id="auth-submit" type="submit" class="button primary" disabled>Sign in</button>
+          </form>
+          <p id="auth-status" class="notice" role="status"></p>
+          <p class="switch-row">
+            <span id="switch-prompt">New to the portal?</span>
+            <button id="switch-mode" type="button" class="text-button" disabled>Create an account</button>
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <section id="account-view" class="dashboard" aria-labelledby="account-title" hidden>
+      <header class="dashboard-header">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">A</span> Account Portal</div>
+        <button id="logout" type="button" class="button secondary">Sign out</button>
+      </header>
+
+      <div class="account-banner">
+        <div>
+          <h1 id="account-title" tabindex="-1">Your account</h1>
+          <p id="account-email"></p>
+        </div>
+        <p id="account-role" class="badge" hidden></p>
       </div>
-      <p id="status" role="status"></p>
-      <p id="switch-row"><span id="switch-prompt">New here?</span> <button id="switch-mode" type="button" class="link">Create an account</button></p>
+      <p id="account-status" class="notice" role="status"></p>
+
+      <div class="dashboard-grid">
+        <section id="roles" class="card" aria-labelledby="roles-title" hidden>
+          <h2 id="roles-title">Manage roles</h2>
+          <p class="muted">Assign a role to an existing account.</p>
+          <form id="role-form" method="post" action="/api/admin/roles">
+            <label for="role-email">Account email</label>
+            <input id="role-email" name="email" type="email" maxlength="254"
+                   placeholder="you@example.com" required>
+            <label for="new-role">Role</label>
+            <select id="new-role" name="role">
+              <option value="USER">User</option>
+              <option value="AUDITOR">Auditor</option>
+            </select>
+            <button id="role-submit" type="submit" class="button primary">Save role</button>
+          </form>
+          <p id="role-status" class="notice" role="status"></p>
+        </section>
+
+        <section id="audit" class="card" aria-labelledby="audit-title" hidden>
+          <div class="card-header">
+            <div>
+              <h2 id="audit-title">Audit log</h2>
+              <p class="muted">Account activity and role changes.</p>
+            </div>
+            <button id="audit-refresh" type="button" class="button secondary">Refresh</button>
+          </div>
+          <p id="audit-status" class="notice" role="status"></p>
+          <ol id="audit-events" class="audit-events" aria-label="Audit events"></ol>
+          <button id="audit-load" type="button" class="button secondary" hidden>Load older events</button>
+        </section>
+      </div>
     </section>
   </main>
 </body>
